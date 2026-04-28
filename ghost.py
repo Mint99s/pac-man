@@ -357,11 +357,10 @@ class Ghost:
             self._snap_to_grid_center()
             self._update_grid_position()
             
-            can_enter_gate = self.eaten
+            can_enter_gate = self.in_house or self.eaten
             
             if self.eaten:
                 target = (GHOST_HOUSE_X, GHOST_HOUSE_Y)
-                can_enter_gate = True
             elif self.mode == GhostMode.SCATTER:
                 target = self.scatter_targets[self.ghost_type]
             elif self.mode == GhostMode.CHASE:
@@ -382,6 +381,8 @@ class Ghost:
             new_pixel_x = self.pixel_x + dx * move_amount
             new_pixel_y = self.pixel_y + dy * move_amount
             
+            can_enter_gate = self.in_house or self.eaten
+            
             if dx != 0:
                 target_center_x = self.grid_x * TILE_SIZE + TILE_SIZE // 2
                 next_center_x = (self.grid_x + dx) * TILE_SIZE + TILE_SIZE // 2
@@ -391,7 +392,6 @@ class Ghost:
                         pass
                     elif new_pixel_x > next_center_x:
                         new_grid_x = self.grid_x + 1
-                        can_enter_gate = self.eaten
                         if not game_map.is_passable(new_grid_x, self.grid_y, is_ghost=True, can_enter_gate=can_enter_gate):
                             new_pixel_x = target_center_x
                 else:
@@ -399,7 +399,6 @@ class Ghost:
                         pass
                     elif new_pixel_x < next_center_x:
                         new_grid_x = self.grid_x - 1
-                        can_enter_gate = self.eaten
                         if not game_map.is_passable(new_grid_x, self.grid_y, is_ghost=True, can_enter_gate=can_enter_gate):
                             new_pixel_x = target_center_x
             
@@ -408,7 +407,6 @@ class Ghost:
                 next_center_y = (self.grid_y + dy) * TILE_SIZE + TILE_SIZE // 2
                 
                 new_grid_y = self.grid_y + dy
-                can_enter_gate = self.eaten
                 if not game_map.is_passable(self.grid_x, new_grid_y, is_ghost=True, can_enter_gate=can_enter_gate):
                     if dy > 0 and new_pixel_y > target_center_y:
                         new_pixel_y = target_center_y

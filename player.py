@@ -5,6 +5,12 @@ from constants import (
     INITIAL_LIVES, GRID_WIDTH
 )
 
+UP = Direction.UP
+DOWN = Direction.DOWN
+LEFT = Direction.LEFT
+RIGHT = Direction.RIGHT
+NONE = Direction.NONE
+
 class Pacman:
     def __init__(self, start_pos=None):
         self.start_grid_pos = start_pos if start_pos else (9, 15)
@@ -14,9 +20,10 @@ class Pacman:
         self.pixel_x = self.grid_x * TILE_SIZE + TILE_SIZE // 2
         self.pixel_y = self.grid_y * TILE_SIZE + TILE_SIZE // 2
         
-        self.direction = (0, 0)
-        self.next_direction = (0, 0)
+        self.direction = NONE
+        self.next_direction = NONE
         self.speed = PACMAN_SPEED
+        self.base_speed = PACMAN_SPEED
         
         self.lives = INITIAL_LIVES
         self.invulnerable = False
@@ -61,10 +68,11 @@ class Pacman:
         self.pixel_x = self.grid_x * TILE_SIZE + TILE_SIZE // 2
         self.pixel_y = self.grid_y * TILE_SIZE + TILE_SIZE // 2
         
-        self.direction = (0, 0)
-        self.next_direction = (0, 0)
+        self.direction = NONE
+        self.next_direction = NONE
         self.moving = False
         self.mouth_open = True
+        self.speed = self.base_speed
         
         if full_reset:
             self.lives = INITIAL_LIVES
@@ -87,19 +95,21 @@ class Pacman:
     def set_next_direction(self, direction):
         self.next_direction = direction
     
-    def can_move_in_direction(self, direction, game_map):
-        if direction == (0, 0):
+    def _can_move_to(self, direction, game_map):
+        if direction == NONE:
             return False
         
         dx, dy = direction
-        new_x = self.grid_x + dx
-        new_y = self.grid_y + dy
+        target_x = self.grid_x + dx
+        target_y = self.grid_y + dy
         
-        return game_map.is_passable(new_x, new_y, is_ghost=False)
+        return game_map.is_passable(target_x, target_y, is_ghost=False)
     
-    def is_at_grid_center(self):
-        center_x = self.grid_x * TILE_SIZE + TILE_SIZE // 2
-        center_y = self.grid_y * TILE_SIZE + TILE_SIZE // 2
+    def _get_grid_center(self, gx, gy):
+        return (gx * TILE_SIZE + TILE_SIZE // 2, gy * TILE_SIZE + TILE_SIZE // 2)
+    
+    def _is_nearly_at_center(self):
+        center_x, center_y = self._get_grid_center(self.grid_x, self.grid_y)
         
         offset_x = abs(self.pixel_x - center_x)
         offset_y = abs(self.pixel_y - center_y)
@@ -107,26 +117,27 @@ class Pacman:
         threshold = self.speed * 2
         return offset_x < threshold and offset_y < threshold
     
-    def snap_to_grid_center(self):
-        self.pixel_x = self.grid_x * TILE_SIZE + TILE_SIZE // 2
-        self.pixel_y = self.grid_y * TILE_SIZE + TILE_SIZE // 2
+    def _snap_to_center(self):
+        center_x, center_y = self._get_grid_center(self.grid_x, self.grid_y)
+        self.pixel_x = center_x
+        self.pixel_y = center_y
     
-    def update_grid_position(self):
-        new_grid_x = int(self.pixel_x // TILE_SIZE)
-        new_grid_y = int(self.pixel_y // TILE_SIZE)
+    def _update_grid_from_pixel(self):
+        new_gx = int(self.pixel_x // TILE_SIZE)
+        new_gy = int(self.pixel_y // TILE_SIZE)
         
-        if new_grid_x < 0 or new_grid_x >= GRID_WIDTH:
-            if new_grid_y == 9:
-                if new_grid_x < 0:
+        if new_gx < 0 or new_gx >= GRID_WIDTH:
+            if self.grid_y == 9:
+                if new_gx < 0:
                     self.grid_x = GRID_WIDTH - 1
                 else:
                     self.grid_x = 0
                 self.pixel_x = self.grid_x * TILE_SIZE + TILE_SIZE // 2
             return
         
-        if 0 <= new_grid_x < GRID_WIDTH and 0 <= new_grid_y < 21:
-            self.grid_x = new_grid_x
-            self.grid_y = new_grid_y
+        if 0 <= new_gx < GRID_WIDTH and 0 <= new_gy < 21:
+            self.grid_x = new_gx
+            self.grid_y = new_gy
     
     def update(self, delta_time, game_map):
         if self.invulnerable:
@@ -140,63 +151,65 @@ class Pacman:
             self.animation_timer = 0
             self.mouth_open = not self.mouth_open
         
-        if self.is_at_grid_center():
-            self.snap_to_grid_center()
-            self.update_grid_position()
-            
-            if self.next_direction != (0, 0):
-                if self.can_move_in_direction(self.next_direction, game_map):
-                    self.direction = self.next_direction
-                    self.next_direction = (0, 0)
-            
-            if self.direction != (0, 0):
-                if not self.can_move_in_direction(self.direction, game_map):
-                    self.direction = (0, 0)
+        at_center = self._is_nearly_at_center()
         
-        if self.direction != (0, 0):
+        if at_center:
+            self._snap_to_center()
+            self._update_grid_from_pixel()
+            
+            if self.next_direction != NONE:
+                if self._can_move_to(self.next_direction, game_map):
+                    self.direction = self.next_direction
+                    self.next_direction = NONE
+            
+            if self.direction != NONE:
+                if not self._can_move_to(self.direction, game_map):
+                    self.direction = NONE
+        
+        if self.direction != NONE:
             self.moving = True
             dx, dy = self.direction
             move_amount = self.speed * (delta_time / 16.67)
             
-            new_pixel_x = self.pixel_x + dx * move_amount
-            new_pixel_y = self.pixel_y + dy * move_amount
+            new_px = self.pixel_x + dx * move_amount
+            new_py = self.pixel_y + dy * move_amount
             
             if dx != 0:
-                target_center_x = self.grid_x * TILE_SIZE + TILE_SIZE // 2
+                current_center_x = self.grid_x * TILE_SIZE + TILE_SIZE // 2
                 next_center_x = (self.grid_x + dx) * TILE_SIZE + TILE_SIZE // 2
                 
+                passed_center = False
                 if dx > 0:
-                    if new_pixel_x > next_center_x and self.grid_x + 1 >= GRID_WIDTH:
-                        pass
-                    elif new_pixel_x > next_center_x:
-                        new_grid_x = self.grid_x + 1
-                        if not game_map.is_passable(new_grid_x, self.grid_y, is_ghost=False):
-                            new_pixel_x = target_center_x
-                            self.direction = (0, 0)
+                    passed_center = new_px >= next_center_x
                 else:
-                    if new_pixel_x < next_center_x and self.grid_x - 1 < 0:
-                        pass
-                    elif new_pixel_x < next_center_x:
-                        new_grid_x = self.grid_x - 1
-                        if not game_map.is_passable(new_grid_x, self.grid_y, is_ghost=False):
-                            new_pixel_x = target_center_x
-                            self.direction = (0, 0)
+                    passed_center = new_px <= next_center_x
+                
+                if passed_center:
+                    target_gx = self.grid_x + dx
+                    if 0 <= target_gx < GRID_WIDTH:
+                        if not game_map.is_passable(target_gx, self.grid_y, is_ghost=False):
+                            new_px = current_center_x
+                            self.direction = NONE
             
             if dy != 0:
-                target_center_y = self.grid_y * TILE_SIZE + TILE_SIZE // 2
+                current_center_y = self.grid_y * TILE_SIZE + TILE_SIZE // 2
                 next_center_y = (self.grid_y + dy) * TILE_SIZE + TILE_SIZE // 2
                 
-                new_grid_y = self.grid_y + dy
-                if not game_map.is_passable(self.grid_x, new_grid_y, is_ghost=False):
-                    if dy > 0 and new_pixel_y > target_center_y:
-                        new_pixel_y = target_center_y
-                        self.direction = (0, 0)
-                    elif dy < 0 and new_pixel_y < target_center_y:
-                        new_pixel_y = target_center_y
-                        self.direction = (0, 0)
+                passed_center = False
+                if dy > 0:
+                    passed_center = new_py >= next_center_y
+                else:
+                    passed_center = new_py <= next_center_y
+                
+                if passed_center:
+                    target_gy = self.grid_y + dy
+                    if 0 <= target_gy < 21:
+                        if not game_map.is_passable(self.grid_x, target_gy, is_ghost=False):
+                            new_py = current_center_y
+                            self.direction = NONE
             
-            self.pixel_x = new_pixel_x
-            self.pixel_y = new_pixel_y
+            self.pixel_x = new_px
+            self.pixel_y = new_py
             
             if self.grid_y == 9:
                 if self.pixel_x < -TILE_SIZE // 2:
@@ -211,11 +224,11 @@ class Pacman:
             self.mouth_open = True
         
         dir_name = 'right'
-        if self.direction == (-1, 0):
+        if self.direction == LEFT:
             dir_name = 'left'
-        elif self.direction == (0, -1):
+        elif self.direction == UP:
             dir_name = 'up'
-        elif self.direction == (0, 1):
+        elif self.direction == DOWN:
             dir_name = 'down'
         
         frame_idx = 0 if self.mouth_open else 1
