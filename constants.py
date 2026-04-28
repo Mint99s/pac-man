@@ -1,0 +1,52 @@
+import pygame
+import os
+
+TILE_SIZE = 40
+GRID_WIDTH = 19
+GRID_HEIGHT = 21
+
+WINDOW_WIDTH = GRID_WIDTH * TILE_SIZE
+WINDOW_HEIGHT = GRID_HEIGHT * TILE_SIZE
+
+BLACK = (0, 0, 0)
+WHITE = (255, 255, 255)
+YELLOW = (255, 255, 0)
+BLUE = (0, 0, 255)
+RED = (255, 0, 0)
+PINK = (255, 184, 255)
+CYAN = (0, 255, 255)
+ORANGE = (255, 184, 82)
+GRAY = (128, 128, 128)
+BLUE_WALL = (25, 25, 112)
+
+FPS = 60
+PACMAN_SPEED = 3
+GHOST_SPEED = 2.5
+GHOST_SPEED_SCARED = 1.5
+
+DOT_POINTS = 10
+POWER_POINTS = 50
+GHOST_POINTS = 200
+
+POWER_PELLET_DURATION = 8000
+
+INITIAL_LIVES = 3
+
+GHOST_HOUSE_X = 9
+GHOST_HOUSE_Y = 9
+
+ASSETS_DIR = os.path.join(os.path.dirname(__file__), 'assets')
+
+class Direction:
+    UP = (0, -1)
+    DOWN = (0, 1)
+    LEFT = (-1, 0)
+    RIGHT = (1, 0)
+    NONE = (0, 0)
+
+class GameState:
+    MENU = 0
+    PLAYING = 1
+    PAUSED = 2
+    GAME_OVER = 3
+    WIN = 4
